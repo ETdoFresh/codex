@@ -433,8 +433,8 @@ impl FileSystemSandboxPolicy {
                 .collect(),
             /*normalize_effective_paths*/ true,
         );
-        let external_gitdirs = if allow_limited_git_writes {
-            external_gitdirs_for_writable_roots(&writable_root_paths)
+        let writable_gitdirs = if allow_limited_git_writes {
+            pointed_gitdirs_for_writable_roots(&writable_root_paths)
         } else {
             Vec::new()
         };
@@ -457,7 +457,7 @@ impl FileSystemSandboxPolicy {
                 )
         });
 
-        for gitdir in external_gitdirs {
+        for gitdir in writable_gitdirs {
             if !self.entries.iter().any(|entry| {
                 entry.access.can_write()
                     && matches!(
@@ -1201,7 +1201,7 @@ impl FileSystemSandboxPolicy {
         })
         .collect::<Vec<_>>();
         if self.allow_limited_git_writes {
-            add_limited_git_writable_roots(&mut writable_roots);
+            add_limited_git_writable_roots(&mut writable_roots, &writable_entries);
         }
         writable_roots
     }
@@ -1777,20 +1777,31 @@ fn protected_git_subpaths_when_writable(gitdir: &AbsolutePathBuf) -> Vec<Absolut
         .collect()
 }
 
-pub(crate) fn add_limited_git_writable_roots(writable_roots: &mut Vec<WritableRoot>) {
-    let base_roots = writable_roots
+pub(crate) fn add_limited_git_writable_roots(
+    writable_roots: &mut Vec<WritableRoot>,
+    raw_writable_roots: &[AbsolutePathBuf],
+) {
+    let base_roots = raw_writable_roots
         .iter()
-        .map(|writable_root| writable_root.root.clone())
+        .cloned()
+        .chain(
+            writable_roots
+                .iter()
+                .map(|writable_root| writable_root.root.clone()),
+        )
         .collect::<Vec<_>>();
     for gitdir in pointed_gitdirs_for_writable_roots(&base_roots) {
         let protected_paths = protected_git_subpaths_when_writable(&gitdir);
         let normalized_gitdir = normalize_effective_absolute_path(gitdir.clone());
-        let mut covered = false;
+        let mut has_gitdir_root = false;
         for writable_root in writable_roots.iter_mut().filter(|writable_root| {
             normalized_gitdir.as_path().starts_with(
                 normalize_effective_absolute_path(writable_root.root.clone()).as_path(),
             )
         }) {
+            if normalized_gitdir == normalize_effective_absolute_path(writable_root.root.clone()) {
+                has_gitdir_root = true;
+            }
             writable_root
                 .read_only_subpaths
                 .extend(protected_paths.clone());
@@ -1798,9 +1809,8 @@ pub(crate) fn add_limited_git_writable_roots(writable_roots: &mut Vec<WritableRo
                 std::mem::take(&mut writable_root.read_only_subpaths),
                 /*normalize_effective_paths*/ false,
             );
-            covered = true;
         }
-        if !covered {
+        if !has_gitdir_root {
             writable_roots.push(WritableRoot {
                 read_only_subpaths: protected_paths,
                 protected_metadata_names: Vec::new(),
@@ -1808,20 +1818,6 @@ pub(crate) fn add_limited_git_writable_roots(writable_roots: &mut Vec<WritableRo
             });
         }
     }
-}
-
-fn external_gitdirs_for_writable_roots(writable_roots: &[AbsolutePathBuf]) -> Vec<AbsolutePathBuf> {
-    pointed_gitdirs_for_writable_roots(writable_roots)
-        .into_iter()
-        .filter(|gitdir| {
-            let gitdir = normalize_effective_absolute_path(gitdir.clone());
-            !writable_roots.iter().any(|writable_root| {
-                gitdir
-                    .as_path()
-                    .starts_with(normalize_effective_absolute_path(writable_root.clone()).as_path())
-            })
-        })
-        .collect()
 }
 
 fn pointed_gitdirs_for_writable_roots(writable_roots: &[AbsolutePathBuf]) -> Vec<AbsolutePathBuf> {
@@ -2531,13 +2527,14 @@ mod tests {
             /*exclude_slash_tmp*/ true,
         );
 
-        policy.apply_managed_limited_git_writes(true, cwd.path());
+        policy.apply_managed_limited_git_writes(/*allow_limited_git_writes*/ true, cwd.path());
 
         assert!(policy.can_write_path_with_cwd(&dot_git_head, cwd.path()));
         assert!(!policy.can_write_path_with_cwd(&dot_git_config, cwd.path()));
         assert!(!policy.can_write_path_with_cwd(&dot_git_hook, cwd.path()));
 
-        policy.apply_managed_limited_git_writes(false, cwd.path());
+        policy
+            .apply_managed_limited_git_writes(/*allow_limited_git_writes*/ false, cwd.path());
 
         assert!(!policy.can_write_path_with_cwd(&dot_git_head, cwd.path()));
     }
@@ -2567,7 +2564,7 @@ mod tests {
         let mut policy =
             FileSystemSandboxPolicy::from_legacy_sandbox_policy_for_cwd(&sandbox_policy, &cwd);
 
-        policy.apply_managed_limited_git_writes(true, &cwd);
+        policy.apply_managed_limited_git_writes(/*allow_limited_git_writes*/ true, &cwd);
 
         assert!(
             policy.can_write_path_with_cwd(gitdir.join("HEAD").as_path(), &cwd),
@@ -2576,7 +2573,7 @@ mod tests {
         assert!(!policy.can_write_path_with_cwd(gitdir.join("config").as_path(), &cwd));
         assert!(!policy.can_write_path_with_cwd(gitdir.join("hooks/pre-commit").as_path(), &cwd));
 
-        policy.apply_managed_limited_git_writes(false, &cwd);
+        policy.apply_managed_limited_git_writes(/*allow_limited_git_writes*/ false, &cwd);
 
         assert!(!policy.can_write_path_with_cwd(gitdir.join("HEAD").as_path(), &cwd));
     }
@@ -2599,7 +2596,7 @@ mod tests {
             access: FileSystemAccessMode::Read,
         });
 
-        policy.apply_managed_limited_git_writes(true, cwd.path());
+        policy.apply_managed_limited_git_writes(/*allow_limited_git_writes*/ true, cwd.path());
 
         assert!(!policy.can_write_path_with_cwd(explicit_git.join("HEAD").as_path(), cwd.path()));
     }
@@ -2630,7 +2627,7 @@ mod tests {
             },
         ]);
 
-        policy.apply_managed_limited_git_writes(true, cwd.path());
+        policy.apply_managed_limited_git_writes(/*allow_limited_git_writes*/ true, cwd.path());
 
         assert!(policy.can_write_path_with_cwd(&cwd.path().join(".git/HEAD"), cwd.path()));
         assert!(!policy.can_write_path_with_cwd(&cwd.path().join(".git/config"), cwd.path()));
@@ -2645,7 +2642,8 @@ mod tests {
             },
             access: FileSystemAccessMode::Write,
         });
-        policy.apply_managed_limited_git_writes(false, cwd.path());
+        policy
+            .apply_managed_limited_git_writes(/*allow_limited_git_writes*/ false, cwd.path());
 
         assert!(!policy.can_write_path_with_cwd(&cwd.path().join(".git/HEAD"), cwd.path()));
     }
