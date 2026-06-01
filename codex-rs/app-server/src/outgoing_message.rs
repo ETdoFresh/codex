@@ -726,6 +726,7 @@ mod tests {
     use codex_app_server_protocol::ServerResponse;
     use codex_app_server_protocol::ToolRequestUserInputParams;
     use codex_protocol::ThreadId;
+    use codex_utils_absolute_path::AbsolutePathBuf;
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use std::sync::Arc;
@@ -1228,6 +1229,7 @@ mod tests {
                     thread_id: thread_id.to_string(),
                     turn_id: "turn-1".to_string(),
                     call_id: "call-0".to_string(),
+                    thread_cwd: AbsolutePathBuf::current_dir().expect("current dir"),
                     namespace: None,
                     tool: "tool".to_string(),
                     arguments: json!({}),
@@ -1290,6 +1292,7 @@ mod tests {
                     thread_id: thread_id.to_string(),
                     turn_id: "turn-1".to_string(),
                     call_id: "call-0".to_string(),
+                    thread_cwd: AbsolutePathBuf::current_dir().expect("current dir"),
                     namespace: None,
                     tool: "tool".to_string(),
                     arguments: json!({}),

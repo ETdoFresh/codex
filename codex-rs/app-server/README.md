@@ -1443,11 +1443,16 @@ When a dynamic tool is invoked during a turn, the server sends an `item/tool/cal
     "threadId": "thr_123",
     "turnId": "turn_123",
     "callId": "call_123",
+    "threadCwd": "/workspace/project",
     "tool": "lookup_ticket",
     "arguments": { "id": "ABC-123" }
   }
 }
 ```
+
+`threadCwd` is the source thread's configured working directory. Clients that
+route tool handlers across multiple local or remote hosts can use it to keep the
+handler on the same host as the invoking thread.
 
 The server also emits item lifecycle notifications around the request:
 

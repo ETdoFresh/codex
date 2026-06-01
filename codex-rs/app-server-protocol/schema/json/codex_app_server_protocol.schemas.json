@@ -2380,6 +2380,9 @@
             "null"
           ]
         },
+        "threadCwd": {
+          "$ref": "#/definitions/v2/AbsolutePathBuf"
+        },
         "threadId": {
           "type": "string"
         },
@@ -2393,6 +2396,7 @@
       "required": [
         "arguments",
         "callId",
+        "threadCwd",
         "threadId",
         "tool",
         "turnId"

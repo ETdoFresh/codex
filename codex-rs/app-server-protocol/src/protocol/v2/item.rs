@@ -1365,6 +1365,7 @@ pub struct DynamicToolCallParams {
     pub thread_id: String,
     pub turn_id: String,
     pub call_id: String,
+    pub thread_cwd: AbsolutePathBuf,
     pub namespace: Option<String>,
     pub tool: String,
     pub arguments: JsonValue,

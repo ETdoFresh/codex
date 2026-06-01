@@ -26,6 +26,7 @@ use codex_app_server_protocol::ThreadUnsubscribeStatus;
 use codex_app_server_protocol::TurnStartParams;
 use codex_app_server_protocol::TurnStartResponse;
 use codex_app_server_protocol::UserInput as V2UserInput;
+use codex_utils_absolute_path::AbsolutePathBuf;
 use core_test_support::responses;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
@@ -147,6 +148,7 @@ async fn thread_unsubscribe_during_turn_keeps_turn_running() -> Result<()> {
     .await??;
     let ThreadStartResponse { thread, .. } = to_response::<ThreadStartResponse>(thread_resp)?;
     let thread_id = thread.id;
+    let turn_cwd = AbsolutePathBuf::from_absolute_path(&working_directory)?;
 
     let turn_req = mcp
         .send_turn_start_request(TurnStartParams {
@@ -196,6 +198,7 @@ async fn thread_unsubscribe_during_turn_keeps_turn_running() -> Result<()> {
             thread_id: thread_id.clone(),
             turn_id: started.turn_id,
             call_id: call_id.to_string(),
+            thread_cwd: turn_cwd,
             namespace: None,
             tool: tool_name.to_string(),
             arguments: tool_args,

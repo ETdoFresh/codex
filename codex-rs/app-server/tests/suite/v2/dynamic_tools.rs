@@ -343,6 +343,7 @@ async fn dynamic_tool_call_round_trip_sends_text_content_items_to_model() -> Res
     )
     .await??;
     let ThreadStartResponse { thread, .. } = to_response::<ThreadStartResponse>(thread_resp)?;
+    let thread_cwd = thread.cwd.clone();
     let thread_id = thread.id.clone();
 
     // Start a turn so the tool call is emitted.
@@ -405,6 +406,7 @@ async fn dynamic_tool_call_round_trip_sends_text_content_items_to_model() -> Res
         thread_id: thread_id.clone(),
         turn_id: turn_id.clone(),
         call_id: call_id.to_string(),
+        thread_cwd,
         namespace: Some(tool_namespace.to_string()),
         tool: tool_name.to_string(),
         arguments: tool_args.clone(),
@@ -519,6 +521,7 @@ async fn dynamic_tool_call_round_trip_sends_content_items_to_model() -> Result<(
     )
     .await??;
     let ThreadStartResponse { thread, .. } = to_response::<ThreadStartResponse>(thread_resp)?;
+    let thread_cwd = thread.cwd.clone();
     let thread_id = thread.id.clone();
 
     let turn_req = mcp
@@ -558,6 +561,7 @@ async fn dynamic_tool_call_round_trip_sends_content_items_to_model() -> Result<(
         thread_id,
         turn_id: turn_id.clone(),
         call_id: call_id.to_string(),
+        thread_cwd,
         namespace: None,
         tool: tool_name.to_string(),
         arguments: tool_args,
